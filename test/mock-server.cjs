@@ -33,6 +33,13 @@ function createMockServer() {
         if (String(url).includes('/mock/broken')) return send(res, 502, { ok: false, error: 'mock upstream 404' });
         return send(res, 502, { ok: false, error: 'mock host: only /mock/article is fetchable' });
       }
+      if (p === '/api/yepian-bookmarks/icon' && req.method === 'POST') {
+        const { url } = JSON.parse(await readBody(req));
+        await new Promise((resolve) => setTimeout(resolve, 180));
+        if (String(url).includes('no-icon.example')) return send(res, 502, { ok: false, error: 'mock host: no clear icon was found for this site' });
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="30" fill="#1d6a63"/><path d="M38 31h52v69L64 82 38 100V31Z" fill="#fffdf8"/><circle cx="64" cy="53" r="9" fill="#e77952"/></svg>';
+        return send(res, 200, { ok: true, icon: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'), mime: 'image/svg+xml', width: 128, height: 128, vector: true, source: 'mock-generated' });
+      }
       if (p === '/api/yepian-bookmarks/ai' && req.method === 'POST') {
         const body = JSON.parse(await readBody(req));
         const messages = body.messages || []; const sys = String((messages[0] && messages[0].content) || ''); const user = String((messages.find((m) => m.role === 'user') || {}).content || '');

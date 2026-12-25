@@ -188,7 +188,8 @@ test('backup round-trip keeps categories, tags, favorites and adds duplicates on
 });
 
 test('HTML export: desc, icon policy, add_date units', () => {
-  const bigIcon = 'data:image/png;base64,' + 'A'.repeat(7000);
+  const normalIcon = 'data:image/webp;base64,' + 'A'.repeat(20000);
+  const bigIcon = 'data:image/png;base64,' + 'A'.repeat(64000);
   const html = `<DL><p><DT><A HREF="https://a.example/" ADD_DATE="1700000000000" ICON="${bigIcon}" DESC="A short note">A</A>
   <DT><A HREF="https://b.example/" ADD_DATE="1700000000">B</A></DL>`;
   const r = core.parseBookmarkFile(html, 'x.htm');
@@ -196,6 +197,11 @@ test('HTML export: desc, icon policy, add_date units', () => {
   assert.equal(r.bookmarks[0].addDate, 1700000000000);
   assert.equal(r.bookmarks[1].addDate, 1700000000000);
   assert.equal(r.bookmarks[0].description, 'A short note');
+  // A normalized 96px icon is larger than the v1 6KB cap but stays inline-only.
+  const crisp = `<DL><p><DT><A HREF="https://c.example/" ICON="${normalIcon}">C</A></DL>`;
+  assert.equal(core.parseBookmarkFile(crisp, 'x.htm').bookmarks[0].icon, normalIcon);
+  const remote = `<DL><p><DT><A HREF="https://d.example/" ICON="https://tracker.example/favicon.ico">D</A></DL>`;
+  assert.equal(core.parseBookmarkFile(remote, 'x.htm').bookmarks[0].icon, '');
 });
 
 test('exportBookmarksHTML writes nested folders that parse back into the same shelf', () => {

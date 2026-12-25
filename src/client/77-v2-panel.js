@@ -23,6 +23,7 @@ function Panel(props) {
   var [toast, setToast] = useState(null); var toastTimer = useRef(null);
   var [selecting, setSelecting] = useState(false), [selectedIds, setSelectedIds] = useState(function () { return new Set(); });
   var [busy, setBusy] = useState('');
+  var [iconProgress, setIconProgress] = useState(null);
   var [backups, setBackups] = useState([]);
   var [aiSearchIds, setAiSearchIds] = useState(null);
   var [aiSettings, setAiSettings] = useState(function () { return { config: { endpoint: V2_AI_DEFAULT.endpoint, model: V2_AI_DEFAULT.model, temperature: 0.2, apiKey: '' }, consent: false }; });
@@ -37,9 +38,9 @@ function Panel(props) {
   useEffect(function () { mountedRef.current = true; return function () { mountedRef.current = false; if (backupTimerRef.current) clearTimeout(backupTimerRef.current); if (toastTimer.current) clearTimeout(toastTimer.current); }; }, []);
 
   function safeSetState(next) { stateRef.current = next; if (mountedRef.current) setState(next); }
-  function flash(message) {
+  function flash(message, undoable) {
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToast({ message: String(message || '') });
+    setToast({ message: String(message || ''), actionLabel: undoable ? L(lang, '撤销', 'Undo') : null, onAction: undoable ? undo : null });
     toastTimer.current = setTimeout(function () { if (mountedRef.current) setToast(null); }, 3600);
   }
   async function refreshBackups() {
@@ -334,10 +335,53 @@ function Panel(props) {
       var r = await v2FetchMetadata(b.url); if (!r || !r.ok) throw new Error((r && r.error) || 'Could not read the page');
       if (!r.text && !r.excerpt) throw new Error(L(lang, '没有从页面中提取到可读正文。', 'No readable text could be extracted from that page.'));
       var now = Date.now();
-      await patchBookmark(b.id, function (x) { return { icon: x.icon || r.icon || '', description: x.description || r.description || '', metadata: Object.assign({}, x.metadata || {}, { siteName: r.siteName || (x.metadata && x.metadata.siteName) || '', author: r.author || r.byline || (x.metadata && x.metadata.author) || '', publishedAt: r.publishedAt || '', image: r.image || '' }), content: { title: r.title || x.title, excerpt: r.excerpt || '', text: String(r.text || r.excerpt || '').slice(0, 240000), byline: r.byline || r.author || '', siteName: r.siteName || '', publishedAt: r.publishedAt || '', fetchedAt: now, wordCount: r.wordCount || 0, sourceUrl: r.url || x.url } }; });
+      await patchBookmark(b.id, function (x) { return { icon: r.icon && v2IconIsSharp(r.icon) ? r.icon : (x.icon || ''), description: x.description || r.description || '', metadata: Object.assign({}, x.metadata || {}, { siteName: r.siteName || (x.metadata && x.metadata.siteName) || '', author: r.author || r.byline || (x.metadata && x.metadata.author) || '', publishedAt: r.publishedAt || '', image: r.image || '' }), content: { title: r.title || x.title, excerpt: r.excerpt || '', text: String(r.text || r.excerpt || '').slice(0, 240000), byline: r.byline || r.author || '', siteName: r.siteName || '', publishedAt: r.publishedAt || '', fetchedAt: now, wordCount: r.wordCount || 0, sourceUrl: r.url || x.url } }; });
       flash(L(lang, '正文快照已保存 · ' + (r.wordCount || 0) + ' 字', 'Snapshot saved · ' + (r.wordCount || 0) + ' words'));
     } catch (error) { flash(L(lang, '抓取失败：', 'Snapshot failed: ') + v2Err(error)); }
     setBusy('');
+  }
+  /**
+   * User-triggered favicon upgrade. Existing 16/32px data icons stay hidden by
+   * the card (a crisp letter is shown) until this returns a sharp replacement.
+   * Work is grouped by origin, fetched four at a time, then committed once so
+   * undoing restores all old icons in a single step.
+   */
+  async function refreshIcons() {
+    if (busy) return;
+    var groups = {}, origins = [];
+    stateRef.current.bookmarks.forEach(function (b) {
+      if (v2IconIsSharp(b.icon)) return;
+      var origin = v2OriginOf(b.url); if (!origin) return;
+      if (!groups[origin]) { groups[origin] = []; origins.push(origin); }
+      groups[origin].push(b.id);
+    });
+    if (!origins.length) { flash(L(lang, '现在每条书签的图标都很清晰，无需刷新。', 'Every bookmark already has a crisp icon.')); return; }
+    setBusy('icons'); setIconProgress({ done: 0, total: origins.length });
+    var queue = origins.slice(), patches = {}, done = 0, failed = 0, firstError = '';
+    async function worker() {
+      while (queue.length) {
+        var origin = queue.shift();
+        try { var entry = await v2FetchHighResIcon(origin); patches[origin] = entry.icon; }
+        catch (e) { failed++; if (!firstError) firstError = v2Err(e); }
+        done++; if (mountedRef.current) setIconProgress({ done: done, total: origins.length });
+      }
+    }
+    try {
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      var latest = stateRef.current, applied = 0, now = Date.now();
+      var next = Object.assign({}, latest, { bookmarks: latest.bookmarks.map(function (b) {
+        var origin = v2OriginOf(b.url);
+        if (origin && patches[origin] && !v2IconIsSharp(b.icon)) { applied++; return Object.assign({}, b, { icon: patches[origin], updatedAt: now }); }
+        return b;
+      }) });
+      var saved = true;
+      if (applied) saved = await commit(next, { backup: false });
+      if (saved) {
+        if (applied) flash(L(lang, '已升级 ' + applied + ' 条书签图标' + (failed ? '；' + failed + ' 个站点暂无高清图标，已保留清晰字母标识' : ''), 'Upgraded ' + applied + ' bookmark icon' + (applied === 1 ? '' : 's') + (failed ? '; ' + failed + ' site' + (failed === 1 ? '' : 's') + ' had no high-res icon, so crisp letters stay' : '')), true);
+        else flash(L(lang, '这次没有找到高清图标，已保留清晰的字母标识。', 'No high-res icon was found; crisp fallback letters stay in place.'));
+      }
+    } catch (e) { flash(L(lang, '升级图标失败：', 'Icon refresh failed: ') + v2Err(e)); }
+    finally { if (mountedRef.current) { setBusy(''); setIconProgress(null); } }
   }
   async function generateAI(b) {
     if (!aiReady) { flash(L(lang, '请先在 AI 设置中启用并同意发送内容。', 'Enable AI and consent in AI settings first.')); return; }
@@ -501,6 +545,7 @@ function Panel(props) {
         h('span', { className: 'bk2-ribbon-note' }, h(Icon, { name: 'shield', size: 12 }), L(lang, 'IndexedDB 本地工作区', 'IndexedDB local workspace'), undoStack.length ? ' · ' + L(lang, '可撤销 ' + undoStack.length + ' 步', undoStack.length + ' undo steps') : '')
       ),
       h('div', { className: 'bk2-ribbon-right' },
+        h('button', { type: 'button', className: cx('bk2-ribbon-btn bk2-ribbon-icons', busy === 'icons' && 'is-warn'), disabled: !!busy, onClick: refreshIcons, title: L(lang, '为缺少图标或图标模糊的书签获取高清图标（仅在你点击时联网）', 'Fetch crisp icons for bookmarks with missing or blurry favicons (network only when you click)') }, h(Icon, { name: 'image', size: 14 }), busy === 'icons' ? L(lang, '升级图标', 'Updating') + (iconProgress ? ' ' + iconProgress.done + '/' + iconProgress.total : '…') : L(lang, '刷新图标', 'Refresh icons')),
         h('button', { type: 'button', className: cx('bk2-ribbon-btn bk2-ribbon-ai', !aiReady && 'is-off'), onClick: function () { setModal({ type: 'ai' }); }, title: aiReady ? L(lang, 'AI 阅读助手', 'AI reading assistant') : L(lang, 'AI 未启用，点击设置', 'AI is off — set it up') }, h(Icon, { name: 'sparkles', size: 14 }), L(lang, 'AI 助手', 'AI assistant') + (aiReady ? '' : ' · ' + L(lang, '未启用', 'off'))),
         h('button', { type: 'button', className: 'bk2-ribbon-btn', onClick: function () { setModal({ type: 'backups' }); }, title: L(lang, '本地快照、加密备份与 WebDAV 同步', 'Snapshots, encryption & WebDAV sync') }, h(Icon, { name: 'fileJson', size: 14 }), L(lang, '备份与同步', 'Backups & sync') + (backups.length ? ' · ' + backups.length : '')),
         h('button', { type: 'button', className: cx('bk2-ribbon-btn', !aiReady && 'is-warn'), onClick: function () { setModal({ type: 'aiSettings' }); }, title: L(lang, 'AI 设置', 'AI settings') }, L(lang, aiReady ? 'AI 已启用' : 'AI 设置', aiReady ? 'AI enabled' : 'AI settings'))

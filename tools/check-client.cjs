@@ -34,7 +34,7 @@ async function main() {
   });
 
   await ok('all packaged/supporting files exist', () => {
-    for (const rel of ['lib/client.js', 'lib/core.cjs', 'lib/index.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'locale/zh.json', 'locale/en.json']) {
+    for (const rel of ['lib/client.js', 'lib/core.cjs', 'lib/icon.cjs', 'lib/index.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'locale/zh.json', 'locale/en.json']) {
       assert.ok(exists(rel), 'missing file: ' + rel);
     }
   });

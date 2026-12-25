@@ -7,6 +7,9 @@ const V2_AI_CONSENT = 'dsh-bookmarks:ai-consent:v2';
 const V2_CHANNEL = 'yepian-bookmarks-v2:sync';
 const V2_PING = 'dsh-bookmarks:sync-ping:v2';
 const V2_HOST = '/api/yepian-bookmarks/';
+const V2_ICON_CACHE_KEY = 'dsh-bookmarks:icon-cache:v2';
+const V2_ICON_MIN = 48, V2_ICON_PX = 96, V2_ICON_MAX_CHARS = 60000, V2_ICON_CACHE_LIMIT = 300;
+const V2_ICON_TTL = 30 * 24 * 60 * 60 * 1000;
 const V2_AI_DEFAULT = { endpoint: 'https://api.deepseek.com/v1', model: 'deepseek-chat' };
 let v2DbPromise = null;
 
@@ -215,6 +218,114 @@ async function v2HostPost(action, payload, timeoutMs) {
   } finally { if (timer) clearTimeout(timer); }
 }
 
+function v2OriginOf(url) {
+  try { var u = new URL(String(url)); return (u.protocol === 'http:' || u.protocol === 'https:') ? u.origin : ''; } catch (e) { return ''; }
+}
+function v2IconBytes(dataUrl, limit) {
+  var s = String(dataUrl || '');
+  var m = s.match(/^data:image\/[a-z0-9.+-]+(?:;[^,]*?)?;base64,([a-z0-9+/=\s]+)$/i);
+  if (!m) return null;
+  try {
+    var b64 = m[1].replace(/\s+/g, '').slice(0, limit || 1600);
+    b64 = b64.slice(0, b64.length - b64.length % 4);
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  } catch (e) { return null; }
+}
+/** Returns the largest intrinsic side in CSS pixels; SVG counts as crisp at any size. */
+function v2IconDataSize(icon) {
+  var s = String(icon || '');
+  if (!/^data:image\//i.test(s) || s.length > V2_ICON_MAX_CHARS) return 0;
+  if (/^data:image\/svg\+xml[;,]/i.test(s)) return 512;
+  var b = v2IconBytes(s, 1800); if (!b || b.length < 10) return 0;
+  var dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length >= 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return Math.max(dv.getUint32(16), dv.getUint32(20));
+  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return Math.max(dv.getUint16(6, true), dv.getUint16(8, true));
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    var at = 2, sof = [0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf];
+    while (at + 9 < b.length) {
+      if (b[at] !== 0xff) { at++; continue; }
+      var marker = b[at + 1];
+      if (marker === 0xff) { at++; continue; }
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { at += 2; continue; }
+      if (marker === 0xda || marker === 0xd9) break;
+      var len = dv.getUint16(at + 2); if (len < 2) break;
+      if (sof.indexOf(marker) >= 0) return Math.max(dv.getUint16(at + 7), dv.getUint16(at + 5));
+      at += 2 + len;
+    }
+    return 0;
+  }
+  if (b.length >= 30 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) {
+    var kind = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (kind === 'VP8X') return Math.max(1 + (b[24] | b[25] << 8 | b[26] << 16), 1 + (b[27] | b[28] << 8 | b[29] << 16));
+    if (kind === 'VP8L' && b[20] === 0x2f) { var bits = dv.getUint32(21, true); return Math.max((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1); }
+    if (kind === 'VP8 ' && b[23] === 0x9d && b[24] === 0x01 && b[25] === 0x2a) return Math.max(dv.getUint16(26, true) & 0x3fff, dv.getUint16(28, true) & 0x3fff);
+  }
+  return 0;
+}
+function v2IconIsSharp(icon, width, height) {
+  if (!icon || !/^data:image\//i.test(String(icon))) return false;
+  if (/^data:image\/svg\+xml[;,]/i.test(String(icon))) return true;
+  if (width || height) return Math.max(Number(width) || 0, Number(height) || 0) >= V2_ICON_MIN;
+  return v2IconDataSize(icon) >= V2_ICON_MIN;
+}
+function v2ReadIconCache() {
+  try { var o = JSON.parse(window.localStorage.getItem(V2_ICON_CACHE_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+}
+function v2WriteIconCache(cache) {
+  try {
+    var keys = Object.keys(cache).sort(function (a, b) { return Number(cache[b].at || 0) - Number(cache[a].at || 0); }).slice(0, V2_ICON_CACHE_LIMIT);
+    var trimmed = {}; keys.forEach(function (k) { trimmed[k] = cache[k]; });
+    window.localStorage.setItem(V2_ICON_CACHE_KEY, JSON.stringify(trimmed));
+  } catch (e) { /* cache is an optimization only */ }
+}
+/** Decode, downsample to at most 96px and re-encode as a compact local data URI. */
+function v2NormalizeIconData(dataUrl) {
+  return new Promise(function (resolve, reject) {
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var sw = Number(img.naturalWidth) || 0, sh = Number(img.naturalHeight) || 0;
+        if (!sw || !sh || Math.max(sw, sh) < V2_ICON_MIN) { reject(new Error('The source icon is still too small')); return; }
+        var scale = Math.min(1, V2_ICON_PX / Math.max(sw, sh));
+        var w = Math.max(1, Math.round(sw * scale)), h = Math.max(1, Math.round(sh * scale));
+        function draw(targetW, targetH) {
+          var canvas = document.createElement('canvas'); canvas.width = targetW; canvas.height = targetH;
+          var ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Canvas unavailable');
+          ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+          ctx.clearRect(0, 0, targetW, targetH); ctx.drawImage(img, 0, 0, targetW, targetH);
+          var tries = [['image/webp', 0.92], ['image/webp', 0.8], ['image/png', 1]];
+          for (var i = 0; i < tries.length; i++) {
+            var out = canvas.toDataURL(tries[i][0], tries[i][1]);
+            if (/^data:image\/(webp|png);base64,/i.test(out) && out.length <= V2_ICON_MAX_CHARS) return { icon: out, w: targetW, h: targetH };
+          }
+          return null;
+        }
+        var result = draw(w, h);
+        if (!result && Math.max(w, h) > 64) { var small = 64 / Math.max(w, h); result = draw(Math.round(w * small), Math.round(h * small)); }
+        if (!result) { reject(new Error('The icon could not be compressed below the size limit')); return; }
+        resolve(result);
+      } catch (e) { reject(e); }
+    };
+    img.onerror = function () { reject(new Error('The icon image could not be decoded')); };
+    img.src = dataUrl;
+  });
+}
+/** Explicit on-demand icon lookup: origin-only high-res search, cached locally for 30 days. */
+async function v2FetchHighResIcon(originInput) {
+  var origin = v2OriginOf(originInput);
+  if (!origin) throw new Error('Invalid site origin');
+  var cache = v2ReadIconCache(), hit = cache[origin];
+  if (hit && hit.icon && (Date.now() - Number(hit.at || 0)) < V2_ICON_TTL && v2IconIsSharp(hit.icon)) return hit;
+  var data = await v2HostPost('icon', { url: origin + '/' }, 55000);
+  if (!data || typeof data.icon !== 'string' || !/^data:image\//.test(data.icon)) throw new Error('The icon helper returned no image');
+  var normalized = await v2NormalizeIconData(data.icon);
+  var entry = { icon: normalized.icon, w: normalized.w, h: normalized.h, at: Date.now() };
+  cache[origin] = entry; v2WriteIconCache(cache);
+  return entry;
+}
+
 function v2Endpoint(ai) {
   const endpoint = String(ai.endpoint || '').trim();
   if (!/^https?:\/\//i.test(endpoint)) throw new Error('AI endpoint must start with http:// or https://');
@@ -251,6 +362,9 @@ function v2ParseAIJson(text) {
   throw new Error('AI did not return valid JSON');
 }
 async function v2FetchMetadata(url) {
+  // One explicit metadata read also resolves a crisp icon, in parallel. The
+  // icon request only asks the host for the site's origin-root favicon.
+  const iconPromise = v2FetchHighResIcon(url).catch(function () { return null; });
   let data;
   try { data = await v2HostPost('fetch', { url: url }, 30000); }
   catch (hostError) {
@@ -261,7 +375,12 @@ async function v2FetchMetadata(url) {
       data = { ok: true, url: response.url || url, status: response.status, html: await response.text(), contentType: response.headers.get('content-type') || 'text/html' };
     } catch (directError) { throw new Error(v2Err(hostError)); }
   }
-  if (data.html !== undefined) return v2ParseHtmlMetadata(data.html, data.url || url);
+  if (data.html !== undefined) {
+    let parsed = v2ParseHtmlMetadata(data.html, data.url || url);
+    let icon = await iconPromise;
+    parsed.icon = icon && icon.icon ? icon.icon : (/^data:image\//i.test(parsed.icon || '') ? parsed.icon : '');
+    return parsed;
+  }
   return data;
 }
 function v2ParseHtmlMetadata(html, url) {

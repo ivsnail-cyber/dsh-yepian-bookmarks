@@ -26,6 +26,7 @@ const ICON_PATHS = {
   info: [['circle', { cx: 12, cy: 12, r: 8.6 }], ['path', { d: 'M12 11v5' }], ['circle', { cx: 12, cy: 7.8, r: 0.8, fill: 'currentColor', stroke: 'none' }]],
   sun: [['circle', { cx: 12, cy: 12, r: 4 }], ['path', { d: 'M12 2.6v2.1M12 19.3v2.1M4.6 4.6l1.5 1.5M17.9 17.9l1.5 1.5M2.6 12h2.1M19.3 12h2.1M4.6 19.4l1.5-1.5M17.9 6.1l1.5-1.5' }]],
   moon: [['path', { d: 'M20.4 14.6A8.7 8.7 0 0 1 9.4 3.6a8.7 8.7 0 1 0 11 11Z' }]],
+  image: [['rect', { x: 3.5, y: 4.2, width: 17, height: 15.6, rx: 2.5 }], ['circle', { cx: 8.5, cy: 9.6, r: 1.35 }], ['path', { d: 'M4.3 17.3l5.1-4.6 3.9 3.2 3.1-2.6 4.3 3.5' }]],
 };
 
 function Icon(props) {

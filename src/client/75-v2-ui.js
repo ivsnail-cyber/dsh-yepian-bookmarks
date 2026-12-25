@@ -19,7 +19,19 @@ function v2ShortDate(ts, lang) {
 function v2Domain(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
 function v2Favicon(b, category, large) {
   var color = categoryColor(category), letter = ((b.title || v2Domain(b.url) || '?').trim().charAt(0) || '?').toUpperCase();
-  return h('div', { className: cx('bk2-favicon', large && 'is-large'), style: { '--bk-accent': color } }, b.icon ? h('img', { src: b.icon, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onError: function (e) { e.currentTarget.style.display = 'none'; } }) : null, h('span', null, letter));
+  var safeLocalIcon = typeof b.icon === 'string' && /^data:image\//i.test(b.icon) ? b.icon : '';
+  return h('div', { className: cx('bk2-favicon', large && 'is-large'), style: { '--bk-accent': color } },
+    safeLocalIcon ? h('img', {
+      src: safeLocalIcon, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer',
+      onLoad: function (e) {
+        var img = e.currentTarget;
+        // A 16/32px favicon blown up to 38px is the blurry case. Prefer the
+        // crisp fallback letter until the explicit refresh stores a clear one.
+        if (v2IconIsSharp(safeLocalIcon, img.naturalWidth, img.naturalHeight)) { img.style.display = ''; img.setAttribute('data-icon-quality', 'sharp'); }
+        else { img.style.display = 'none'; img.setAttribute('data-icon-quality', 'low'); }
+      },
+      onError: function (e) { e.currentTarget.style.display = 'none'; e.currentTarget.setAttribute('data-icon-quality', 'broken'); }
+    }) : null, h('span', { 'data-icon-fallback': '' }, letter));
 }
 function v2Download(filename, content, type) {
   var blob = new Blob([content], { type: type || 'text/plain;charset=utf-8' }); var url = URL.createObjectURL(blob); var a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);

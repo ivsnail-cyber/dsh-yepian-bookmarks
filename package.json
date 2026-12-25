@@ -1,6 +1,6 @@
 {
   "name": "dsh-yepian-bookmarks",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "icon": "./icon.svg",
   "description": "页签 v2 — a local-first reading shelf for DeepSeek Harness. Import browser bookmarks, capture pages with snapshots and notes, organize with categories, collections and smart lists, and optionally use your own AI, encrypted backups and WebDAV sync.",
   "type": "module",
@@ -56,7 +56,7 @@
     "build": "node tools/build.cjs",
     "check": "node tools/check-client.cjs",
     "test": "node test/core.test.cjs",
-    "verify": "node tools/build.cjs && node tools/check-client.cjs && node test/core.test.cjs"
+    "verify": "node tools/build.cjs && node tools/check-client.cjs && node test/core.test.cjs && node test/icon.test.cjs"
   },
   "dsh": {
     "manifestVersion": 1,
