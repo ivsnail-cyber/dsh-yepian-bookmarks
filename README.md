@@ -2,7 +2,7 @@
 
 为 DeepSeek Harness 打造的本地优先书签与阅读整理插件。它从「收藏链接」再向前走一步：**收进来、读下去、整理好、需要时找得到**。
 
-![页签在 DeepSeek Harness 中的真实界面](docs/images/dsh-real.webp)
+![页签在 DeepSeek Harness 中的真实界面](docs/images/v2-light-shelf.png)
 
 > 默认不需要账号，不发送遥测，不上传书签。书签存在当前浏览器的 IndexedDB；AI 与 WebDAV 都是**显式选择启用**的能力，不启用就不会发出对应请求。
 
