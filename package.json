@@ -5,16 +5,15 @@
   "description": "页签 v2 — a local-first reading shelf for DeepSeek Harness. Import browser bookmarks, capture pages with snapshots and notes, organize with categories, collections and smart lists, and optionally use your own AI, encrypted backups and WebDAV sync.",
   "type": "module",
   "license": "MIT",
-  "author": "页签",
-"author": "Robin",
-"repository": {
-  "type": "git",
-  "url": "https://github.com/<ivsnail-cyber>/dsh-yepian-bookmarks.git"
-},
-"homepage": "https://github.com/<ivsnail-cyber>/dsh-yepian-bookmarks#readme",
-"bugs": {
-  "url": "https://github.com/<ivsnail-cyber>/dsh-yepian-bookmarks/issues"
-},
+  "author": "Robin",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ivsnail-cyber/dsh-yepian-bookmarks.git"
+  },
+  "homepage": "https://github.com/ivsnail-cyber/dsh-yepian-bookmarks#readme",
+  "bugs": {
+    "url": "https://github.com/ivsnail-cyber/dsh-yepian-bookmarks/issues"
+  },
   "keywords": [
     "deepseek",
     "deepseek-harness",
