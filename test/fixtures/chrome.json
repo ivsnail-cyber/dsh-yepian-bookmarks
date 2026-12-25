@@ -1,0 +1,24 @@
+{
+  "checksum": "fixture",
+  "version": 1,
+  "roots": {
+    "bookmark_bar": {
+      "type": "folder",
+      "name": "Bookmarks bar",
+      "children": [
+        { "type": "url", "name": "Example", "url": "https://example.com/", "date_added": "13344483600000000" },
+        { "type": "url", "name": "MDN", "url": "https://developer.mozilla.org/", "date_added": "13344483600000000" },
+        { "type": "folder", "name": "Dev", "children": [
+          { "type": "url", "name": "GitHub", "url": "https://github.com/" },
+          { "type": "folder", "name": "Docs", "children": [
+            { "type": "url", "name": "Node.js", "url": "https://nodejs.org/" }
+          ] }
+        ] }
+      ]
+    },
+    "other": { "type": "folder", "name": "Other bookmarks", "children": [
+      { "type": "url", "name": "Hacker News", "url": "https://news.ycombinator.com/" }
+    ] },
+    "synced": { "type": "folder", "name": "Mobile bookmarks", "children": [] }
+  }
+}

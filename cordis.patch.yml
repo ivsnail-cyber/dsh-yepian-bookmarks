@@ -1,0 +1,10 @@
+# dsh-yepian-bookmarks — bundle patch
+#
+# One Loader row. The shelf is a web client plugin (lib/client.js) storing its
+# data in this browser; its host half registers three same-origin helper routes
+# (page fetch, link check, AI proxy) that store nothing and run only on demand.
+# To hide the panel, override this row with `disabled: true` in your profile's
+# cordis.patch.yml.
+- insert:
+    - id: yepian-bookmarks
+      name: 'dsh-yepian-bookmarks'

@@ -1,0 +1,72 @@
+{
+  "name": "dsh-yepian-bookmarks",
+  "version": "2.0.2",
+  "icon": "./icon.svg",
+  "description": "页签 v2 — a local-first reading shelf for DeepSeek Harness. Import browser bookmarks, capture pages with snapshots and notes, organize with categories, collections and smart lists, and optionally use your own AI, encrypted backups and WebDAV sync.",
+  "type": "module",
+  "license": "MIT",
+  "author": "页签",
+"author": "Robin",
+"repository": {
+  "type": "git",
+  "url": "https://github.com/<ivsnail-cyber>/dsh-yepian-bookmarks.git"
+},
+"homepage": "https://github.com/<ivsnail-cyber>/dsh-yepian-bookmarks#readme",
+"bugs": {
+  "url": "https://github.com/<ivsnail-cyber>/dsh-yepian-bookmarks/issues"
+},
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "cordis",
+    "bookmarks",
+    "bookmark-manager",
+    "import",
+    "bookmarks-html",
+    "categories",
+    "cards",
+    "local-first",
+    "书签",
+    "页签"
+  ],
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.0-rc.1 <0.4.0"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "src",
+    "tools",
+    "docs",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node tools/build.cjs",
+    "check": "node tools/check-client.cjs",
+    "test": "node test/core.test.cjs",
+    "verify": "node tools/build.cjs && node tools/check-client.cjs && node test/core.test.cjs"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

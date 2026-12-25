@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>页签 v2 · 本地预览</title>
+  <style>
+    html, body { height: 100%; margin: 0; background: #151c1d; }
+    #app { height: 100%; }
+    #harness-errors { position: fixed; left: 8px; bottom: 8px; z-index: 99999; max-width: 70vw; padding: 7px 10px; border-radius: 8px; background: #7c2222; color: #fff; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; display: none; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <pre id="harness-errors" role="alert"></pre>
+  <script>
+    (function () {
+      window.__harnessErrors = [];
+      window.__harnessLocale = { active: new URLSearchParams(location.search).get('lang') || 'zh', listeners: new Set(), set: function (active) { this.active = active; this.listeners.forEach(function (fn) { fn(); }); } };
+      window.__slots = [];
+      window.__ModuleLoader__ = { load: function (definition) { window.__bundleDefinition = definition; window.__app = definition.factory(function (name) { if (name === 'react') return window.React; throw new Error('Unexpected require: ' + name); }); } };
+      function showError(error) {
+        var msg = error && error.stack ? error.stack : String(error || 'Unknown error');
+        window.__harnessErrors.push(msg);
+        var box = document.getElementById('harness-errors'); box.style.display = 'block'; box.textContent += msg + '\n';
+      }
+      window.addEventListener('error', function (event) { showError(event.error || event.message); });
+      window.addEventListener('unhandledrejection', function (event) { showError(event.reason); });
+      window.__showHarnessError = showError;
+    })();
+  </script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="/lib/client.js"></script>
+  <script>
+    (function () {
+      var app = window.__app;
+      window.__consoleErrors = [];
+      var nativeConsoleError = console.error;
+      console.error = function () {
+        window.__consoleErrors.push(Array.prototype.map.call(arguments, function (value) { return value && value.stack ? value.stack : String(value); }).join(' '));
+        nativeConsoleError.apply(console, arguments);
+      };
+      var locale = {
+        register: function () { return function () {}; },
+        getLocale: function () { return { active: window.__harnessLocale.active }; },
+        subscribe: function (fn) { window.__harnessLocale.listeners.add(fn); return function () { window.__harnessLocale.listeners.delete(fn); }; }
+      };
+      var ctx = {
+        locale: locale,
+        effect: function (fn) { var dispose = fn(); return typeof dispose === 'function' ? dispose : function () {}; },
+        slots: {
+          inject: function (name, callback) { callback(); },
+          register: function (descriptor, component) { window.__slots.push({ descriptor: descriptor, component: component }); return function () {}; }
+        }
+      };
+      app.apply(ctx);
+      var main = window.__slots.filter(function (slot) { return slot.descriptor.name === 'main'; })[0];
+      window.__sidebarEntry = window.__slots.filter(function (slot) { return slot.descriptor.name === 'sidebar.panellist'; })[0];
+      if (!main) throw new Error('Main slot was not registered');
+      window.__root = window.ReactDOM.createRoot(document.getElementById('app'));
+      window.__root.render(window.React.createElement(main.component));
+      window.__harnessReady = true;
+    })();
+  </script>
+</body>
+</html>

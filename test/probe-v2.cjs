@@ -1,0 +1,30 @@
+'use strict';
+const { chromium } = require('C:/Users/74594/Documents/deepseek-harness/default-workspace/work/psd_js/node_modules/playwright-core');
+(async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, args: ['--no-sandbox'] });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, locale: 'zh-CN' });
+  page.on('pageerror', (e) => console.log('PAGEERROR', e.message.slice(0, 500)));
+  await page.goto('http://127.0.0.1:4173/v2', { waitUntil: 'networkidle', timeout: 45000 });
+  await page.waitForTimeout(1300);
+  const modalInfo = async () => {
+    const m = page.locator('.bk-modal').first();
+    if (!(await m.count())) return 'NO MODAL';
+    return (await m.innerText()).slice(0, 2500);
+  };
+  await page.locator('.bk-top .bk-btn-primary').click(); await page.waitForTimeout(200); console.log('\n=== CAPTURE ===\n' + await modalInfo());
+  await page.locator('.bk-modal .bk-btn-icon').first().click();
+  await page.waitForTimeout(150);
+  await page.getByRole('button', { name: 'AI 设置', exact: true }).click(); await page.waitForTimeout(200); console.log('\n=== AI SETTINGS ===\n' + await modalInfo());
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.getByRole('button', { name: /^备份与同步/ }).click(); await page.waitForTimeout(200); console.log('\n=== BACKUPS ===\n' + await modalInfo());
+  await page.getByRole('button', { name: 'WebDAV 同步', exact: true }).click(); await page.waitForTimeout(150); console.log('\n=== WEBDAV TAB ===\n' + await modalInfo());
+  await page.locator('.bk-modal .bk-btn-icon').first().click(); await page.waitForTimeout(200);
+  await page.locator('.bk-top button[aria-label="备份与导出"]').click(); await page.waitForTimeout(200); console.log('\n=== EXPORT ===\n' + await modalInfo());
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  await page.locator('.bk2-rail .bk2-addbtn').first().click(); await page.waitForTimeout(200); console.log('\n=== COLLECTIONS ===\n' + await modalInfo());
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  await page.locator('.bk2-rail .bk2-addbtn').nth(1).click(); await page.waitForTimeout(200); console.log('\n=== SMART ===\n' + await modalInfo());
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  await page.locator('.bk2-nav-item').filter({ hasText: '重复书签' }).click(); await page.waitForTimeout(200); console.log('\n=== DUPLICATES ===\n' + (await page.locator('.bk2-content').innerText()).slice(0, 1600)); await page.screenshot({ path: 'test/v2-duplicates.png' });
+  await browser.close();
+})().catch((e) => { console.error(e && e.stack || e); process.exit(1); });
